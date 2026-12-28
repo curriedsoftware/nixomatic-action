@@ -7,7 +7,7 @@ This action uses [nixomatic.com](https://nixomatic.com) to generate Nix flakes o
 ## Usage
 
 ```yaml
-- uses: curriedsoftware/nixomatic-action@main
+- uses: curriedsoftware/nixomatic-action@v0.0.3
   with:
     packages: python3@3.13.4 nodejs@24.13.0 jq
     run: python --version
@@ -62,7 +62,7 @@ $ curl -s 'https://nixomatic.com/versions?p=nodejs:6a55e4c'
 ```yaml
 steps:
   - uses: actions/checkout@v4
-  - uses: curriedsoftware/nixomatic-action@main
+  - uses: curriedsoftware/nixomatic-action@v0.0.3
     with:
       packages: cowsay jq ripgrep
       run: |
@@ -76,7 +76,7 @@ steps:
 ```yaml
 steps:
   - uses: actions/checkout@v4
-  - uses: curriedsoftware/nixomatic-action@main
+  - uses: curriedsoftware/nixomatic-action@v0.0.3
     with:
       packages: python3@3.13.4 nodejs@24.13.0
       run: |
@@ -89,7 +89,7 @@ steps:
 ```yaml
 steps:
   - uses: actions/checkout@v4
-  - uses: curriedsoftware/nixomatic-action@main
+  - uses: curriedsoftware/nixomatic-action@v0.0.3
     with:
       packages: |
         cowsay
@@ -107,7 +107,7 @@ steps:
 steps:
   - uses: actions/checkout@v4
   - uses: cachix/install-nix-action@v31
-  - uses: curriedsoftware/nixomatic-action@main
+  - uses: curriedsoftware/nixomatic-action@v0.0.3
     with:
       packages: hello
       install-nix: false
@@ -123,7 +123,7 @@ caches, and a shell hook run when the environment is opened. Point the action at
 the domain and CI gets the same environment the team does:
 
 ```yaml
-- uses: curriedsoftware/nixomatic-action@main
+- uses: curriedsoftware/nixomatic-action@v0.0.3
   with:
     domain: nix.example.com
     packages: jq
