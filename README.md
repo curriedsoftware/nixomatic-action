@@ -17,7 +17,9 @@ This action uses [nixomatic.com](https://nixomatic.com) to generate Nix flakes o
 
 | Input         | Description                                                                                                                                    | Required | Default |
 |---------------|------------------------------------------------------------------------------------------------------------------------------------------------|----------|---------|
-| `packages`    | Packages to install (space or comma-separated)                                                                                                 | Yes      | -       |
+| `packages`    | Packages to install (space or comma-separated). May be empty with a custom `domain` whose profile brings packages of its own.                  | No       | -       |
+| `domain`      | The domain to get the environment from. Set it to a [custom domain](#with-a-custom-domain) to get the profile linked to it, shell hook included. Only use a domain you trust. | No       | `nixomatic.com` |
+| `accept-flake-config` | Whether to accept the Nix settings the served flake carries, which is how a profile's binary caches take effect.                       | No       | `false` |
 | `install-nix` | Whether to install Nix. Set to `false` if Nix is already available.                                                                            | No       | `true`  |
 | `run`         | Script to run inside the Nix environment. If provided, runs the script and exits. If not provided, adds packages to PATH for subsequent steps. | Yes      | -       |
 
@@ -112,8 +114,38 @@ steps:
       run: hello
 ```
 
+### With a custom domain
+
+A domain [claimed on nixomatic](https://docs.nixomatic.com/custom-domains) serves
+the [profile](https://docs.nixomatic.com/profiles) linked to it: packages present
+in every environment, whether unfree packages and CUDA are allowed, binary
+caches, and a shell hook run when the environment is opened. Point the action at
+the domain and CI gets the same environment the team does:
+
+```yaml
+- uses: curriedsoftware/nixomatic-action@main
+  with:
+    domain: nix.example.com
+    packages: jq
+    accept-flake-config: true
+    run: python --version
+```
+
+`packages` are added to the profile's own, and can be left out when the profile
+already brings everything the job needs.
+
+`accept-flake-config` is what lets the profile's binary caches be used; without
+it Nix ignores them and builds or fetches from the default cache instead. A
+binary cache can substitute any package with a build of its own, so only turn it
+on for a domain you trust — your own.
+
+The profile's shell hook needs no such switch. It is a script that the owner of
+the domain wrote, and it runs in the job before `run` does, with everything the
+job has access to, secrets included. The owner can change it at any time. Only
+point the action at a domain whose owner you trust.
+
 ## How It Works
 
 1. Installs Nix using [cachix/install-nix-action](https://github.com/cachix/install-nix-action) (unless `install-nix: false`)
-2. Builds a URL with the specified packages pointing to `nixomatic.com`
+2. Builds a URL with the specified packages pointing to `nixomatic.com`, or to the custom `domain`
 3. Runs the provided script inside `nix develop` (if `run` is specified)

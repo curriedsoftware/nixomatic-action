@@ -15,7 +15,26 @@ inputs:
                            curl -s 'https://nixomatic.com/versions?p=<package>')
         - package:rev     (exact nixpkgs revision)
       Example: "python3@3.13.4 nodejs@24.13.0 jq" or "python3@3.13.4, nodejs@24.13.0, jq"
-    required: true
+      May be left empty with a custom `domain` whose profile brings packages of its own.
+    required: false
+    default: ""
+  domain:
+    description: |
+      The domain to get the environment from. Set it to a custom domain claimed
+      on nixomatic (https://docs.nixomatic.com/custom-domains) to get the profile
+      linked to it: its packages, settings, binary caches and shell hook. The
+      shell hook is a script of the domain owner's, and it runs in the job
+      before `run` does, with everything the job has access to. Only use a
+      domain you trust.
+    required: false
+    default: "nixomatic.com"
+  accept-flake-config:
+    description: |
+      Whether to accept the Nix settings the served flake carries, which is how a
+      profile's binary caches take effect. Only set it to true for a domain you
+      trust: a binary cache can substitute any package with a build of its own.
+    required: false
+    default: false
   install-nix:
     description: "Whether to install Nix. Set to false if Nix is already available."
     required: false
@@ -36,6 +55,8 @@ runs:
       shell: bash
       env:
         INPUT_PACKAGES: ${{ inputs.packages }}
+        INPUT_DOMAIN: ${{ inputs.domain }}
+        INPUT_ACCEPT_FLAKE_CONFIG: ${{ inputs.accept-flake-config }}
         INPUT_RUN: ${{ inputs.run }}
       run: |
         # Split packages by comma, space, or newline and build URL
@@ -55,7 +76,28 @@ runs:
             ENCODED_PACKAGES="${ENCODED_PKG}"
           fi
         done
-        URL="https://nixomatic.com/?p=${ENCODED_PACKAGES}"
+
+        # The domain goes into a URL, so it must be a hostname and nothing else
+        DOMAIN=$(printf '%s' "$INPUT_DOMAIN" | tr -d '[:space:]')
+        if ! printf '%s' "$DOMAIN" | grep -Eq '^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$'; then
+          echo "::error::'domain' must be a hostname, like nixomatic.com or nix.example.com"
+          exit 1
+        fi
+
+        # Only a custom domain can have packages of its own to serve
+        if [ -z "$ENCODED_PACKAGES" ] && [ "$DOMAIN" = "nixomatic.com" ]; then
+          echo "::error::'packages' is empty"
+          exit 1
+        fi
+        URL="https://${DOMAIN}/"
+        if [ -n "$ENCODED_PACKAGES" ]; then
+          URL="${URL}?p=${ENCODED_PACKAGES}"
+        fi
+
+        NIX_ARGS=()
+        if [ "$INPUT_ACCEPT_FLAKE_CONFIG" = "true" ]; then
+          NIX_ARGS+=(--accept-flake-config)
+        fi
 
         # Run the provided script inside nix develop
-        nix develop "$URL" --extra-experimental-features 'nix-command flakes' --command bash -c "$INPUT_RUN"
+        nix develop "$URL" --extra-experimental-features 'nix-command flakes' "${NIX_ARGS[@]}" --command bash -c "$INPUT_RUN"
